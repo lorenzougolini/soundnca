@@ -1,0 +1,30 @@
+# Which ESC-50 classes count as "textures": sounds that are (approximately) stationary over a
+# few seconds, so that time-averaged statistics are a meaningful description of them.
+# Excluded on purpose: event-like classes (dog, door_wood_knock, sneezing, glass_breaking,
+# car_horn, ...) whose identity lives in a single temporal envelope, and tonal classes with
+# slow pitch trajectories (siren, church_bells, crying_baby).
+# ESC-50 has no dedicated "rain on a roof" class: pick among `rain` clips by ear and pin the
+# choice with data.ref_file.
+data:
+  dataset: esc50
+  texture_classes:
+    - rain
+    - sea_waves
+    - crackling_fire
+    - crickets
+    - insects
+    - wind
+    - pouring_water
+    - water_drops
+    - thunderstorm
+    - chirping_birds
+    - keyboard_typing
+    - clock_tick
+    - washing_machine
+    - vacuum_cleaner
+    - helicopter
+    - engine
+    - train
+    - airplane
+    - chainsaw
+    - hand_saw

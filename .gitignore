@@ -1,8 +1,10 @@
 __pycache__/
 *.egg-info/
 .pytest_cache/
-runs/
-data/
+# anchored to the repo root: an unanchored `data/` also matched configs/data/ (the
+# ESC-50 class list every config inherits) and kept it out of git
+/runs/
+/data/
 *.wav
 !tests/**/*.wav
 .ipynb_checkpoints/
