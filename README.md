@@ -176,8 +176,16 @@ resumable, and finished runs are skipped)
 !cat $RUNS/freq_x_perception/summary.md
 ```
 
-Kaggle works the same way. Use `/kaggle/working` for `RUNS` and save it as a dataset
-version, because Kaggle has no Drive.
+**Kaggle:** use `notebooks/kaggle.ipynb`. From the self-test on, its cells are the same as
+the Colab ones; only setup and persistence differ:
+- **Session options:** accelerator **GPU T4 x2** (not P100, which recent torch builds no
+  longer support; cell 1 checks), and **Internet on**.
+- **Where runs live.** Runs go to `/kaggle/working/runs`, which persists only as the
+  output of a **Save Version**.
+- **Resuming.** To resume in a later session, add the previous version as an input. Cell 2
+  copies its `runs/` back, and training auto-resumes.
+- **Session ends.** Use `--max-steps` so the session ends on a pool checkpoint, which keeps
+  the resume exact.
 
 ---
 
