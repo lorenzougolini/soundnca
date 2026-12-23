@@ -1,0 +1,36 @@
+# Grid convention 2 (stage 2): the front end `charactr/vocos-mel-24khz` was trained on
+# (torchaudio MelSpectrogram(24000, n_fft=1024, hop=256, n_mels=100, center=True, power=1),
+# then ln(clamp(x, 1e-7))). Every waveform judge (clap, panns, ast_wave) is reached through
+# the one shared Vocos with ZERO conversion (NOTES.md §1, §9).
+mel:
+  sample_rate: 24000
+  n_fft: 1024
+  win_length: 1024
+  hop_length: 256
+  n_mels: 100
+  f_min: 0.0
+  f_max: null              # 12 kHz
+  mel_scale: htk
+  window: hann_periodic
+  preemphasis: 0.0
+  remove_dc: false
+  center: true
+  log: ln                  # natural log of mel MAGNITUDE (power: 1)
+  floor: 1.0e-07
+  power: 1.0
+vocoder:
+  name: vocos
+  params:
+    circular_pad: 32       # frames of periodic context (> Vocos receptive field of 29)
+nca:
+  # 240 frames @ 93.75 Hz = 2.56 s (>= 2.5 s, >= 200 frames for McDermott). NOT 256: 256
+  # frames = 65536 samples @ 24 kHz = 43690.67 @ 16 kHz, so the loop period would not exist
+  # at 16 kHz and circular resampling/tiling would be impossible. 240 gives 61440 samples =
+  # 40960 @ 16 kHz (= exactly 256 Kaldi frames for AST), 81920 @ 32 kHz, 122880 @ 48 kHz.
+  grid_frames: 240
+  # mean and 2*std of the vocos24k log-mel over 48 ESC-50 texture clips (2 per texture class,
+  # 6 for rain/wind; digital-silence frames excluded). Same recipe reproduces AST's constants
+  # on the kaldi16k grid to within 5 %. Note: the floor (digital silence) is at -4.05 in
+  # these units, far below real recordings (1st percentile -1.19).
+  visible_offset: -0.0132
+  visible_scale: 3.981

@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "soundnca"
+version = "0.2.0"
+description = "Sound-texture Neural Cellular Automata trained against frozen audio foundation-model judges"
+readme = "README.md"
+requires-python = ">=3.11"
+# Ranges here; exact pins in requirements.txt. torch is deliberately NOT a hard dependency
+# so that `pip install -e .` on Colab/Kaggle never replaces the preinstalled CUDA build.
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "soundfile>=0.12",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+    "tensorboard>=2.15",
+    "transformers>=4.40",   # AST, CLAP (ClapModel): no laion-clap (NOTES.md §17)
+    "huggingface-hub>=0.23", # Vocos weights (pinned revision)
+    "safetensors>=0.4",
+]
+
+[project.optional-dependencies]
+torch = ["torch>=2.3"]
+wandb = ["wandb>=0.17"]
+dev = ["pytest>=8"]
+# No `clap` extra: CLAP runs through transformers.ClapModel in the core environment (the
+# laion-clap package conflicted with it and could not carry gradients; NOTES.md §17).
+
+[project.scripts]
+soundnca-train = "soundnca.train:main"
+
+[tool.setuptools.packages.find]
+include = ["soundnca*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: downloads pretrained weights or datasets (run with SOUNDNCA_SLOW=1)"]
+filterwarnings = ["ignore:At least one mel filter has all zero values"]

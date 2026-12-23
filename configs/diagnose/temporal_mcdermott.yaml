@@ -1,0 +1,5 @@
+# The same diagnostic trained under McDermott statistics, whose modulation-power and C1
+# terms target exactly the temporal structure the mel-Gram lag terms failed on (CPU run).
+_base_: [temporal_anisotropic.yaml, ../judges/mcdermott.yaml]
+log:
+  run_name: temporal_mcdermott_aniso

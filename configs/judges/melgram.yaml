@@ -1,0 +1,4 @@
+judge:
+  name: melgram
+  params:
+    lags: [0, 1, 4, 16]

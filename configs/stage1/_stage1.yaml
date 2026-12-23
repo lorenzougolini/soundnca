@@ -1,0 +1,14 @@
+# Stage-1 semantics, frozen. Every default that changed in stage 2 is pinned here to its
+# stage-1 value, so these configs reproduce stage-1 runs exactly (MIGRATION.md). Note the
+# checkpoint layout did change (pool in a separate file, targets-only objective state);
+# training dynamics did not.
+_base_: ../base.yaml
+nca:
+  freq_mode: fixed         # stage 1: ramp concatenated to perception every step
+  freq_pos_channels: 1
+pool:
+  damage_fill: zeros       # stage 1: "overwritten by a mid-loud block"
+data:
+  reference_mode: crops    # stage 1: plain slices for every judge
+log:
+  pool_every: 250          # stage 1 saved the pool with every checkpoint

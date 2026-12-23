@@ -1,0 +1,3 @@
+_base_: [_stage1.yaml, ../judges/mcdermott.yaml]
+log:
+  run_name: mcdermott_rain

@@ -1,0 +1,25 @@
+# Small-scale base for sweeps: synthetic texture (no download), kaldi16k grid, mel-Gram
+# judge. ~0.03-0.06 s/step on a T4 (verify with --dry-run), so a 6-run sweep of 1500 steps
+# fits comfortably in one session.
+_base_: [../base.yaml, ../judges/melgram.yaml]
+data:
+  dataset: synthetic
+  synthetic_seconds: 4.0
+  n_ref_crops: 8
+nca:
+  hidden_channels: 11
+  update_hidden: 64
+  grid_frames: 128
+pool:
+  size: 256
+  batch_size: 8
+  damage_start_step: 500
+train:
+  steps: 1500
+  lr_milestones: [1000]
+log:
+  log_every: 10
+  ckpt_every: 250
+  pool_every: 500
+  preview_every: 0
+  export_rollout: 256

@@ -1,0 +1,8 @@
+# Same diagnostic with the anisotropic perception bank (3 x 7 kernels, 75 ms of time context
+# per step at 93.75 Hz): the bank exists precisely for the transient / long-lag failure.
+_base_: temporal_growing.yaml
+nca:
+  perception: anisotropic
+  perception_time_width: 7
+log:
+  run_name: temporal_anisotropic

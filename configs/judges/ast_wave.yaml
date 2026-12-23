@@ -1,0 +1,9 @@
+# AST through the vocoder: vocos24k grid -> Vocos -> 16 kHz -> Kaldi fbank -> AST.
+judge:
+  name: ast_wave
+  params:
+    checkpoint: MIT/ast-finetuned-audioset-10-10-0.4593
+    layers: [1, 3, 5, 7, 9, 11]
+    time_mode: crop_posemb
+    gram_norm: layernorm
+    attn_implementation: sdpa

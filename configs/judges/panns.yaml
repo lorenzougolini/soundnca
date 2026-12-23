@@ -1,0 +1,7 @@
+# PANNs CNN14 (32 kHz, Zenodo 3987831, md5-pinned); vocos24k grid only.
+judge:
+  name: panns
+  params:
+    checkpoint: cnn14
+    blocks: [1, 2, 3, 4, 5]
+    gram_norm: none          # Gatys-style Grams of post-ReLU conv maps

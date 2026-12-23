@@ -1,0 +1,3 @@
+_base_: [_stage1.yaml, ../judges/melgram.yaml]
+log:
+  run_name: melgram_rain

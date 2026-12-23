@@ -1,0 +1,6 @@
+_base_: melgram_rain.yaml
+nca:
+  perception: anisotropic
+  perception_time_width: 7
+log:
+  run_name: melgram_rain_aniso

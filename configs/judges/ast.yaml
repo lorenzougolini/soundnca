@@ -1,0 +1,9 @@
+# AST mel-direct: kaldi16k grid only.
+judge:
+  name: ast
+  params:
+    checkpoint: MIT/ast-finetuned-audioset-10-10-0.4593
+    layers: [1, 3, 5, 7, 9, 11]
+    time_mode: crop_posemb   # crop_posemb (default) | tile (ablation: needs loop references) | pad
+    gram_norm: layernorm
+    attn_implementation: sdpa

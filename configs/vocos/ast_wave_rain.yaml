@@ -1,0 +1,4 @@
+# Stage 2: vocos24k grid, judge = ast_wave (through the shared Vocos).
+_base_: [../base.yaml, ../grid/vocos24k.yaml, ../judges/ast_wave.yaml]
+log:
+  run_name: vocos_ast_wave_rain

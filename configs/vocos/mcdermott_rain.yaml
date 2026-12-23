@@ -1,0 +1,4 @@
+# Stage 2: vocos24k grid, judge = mcdermott (grid-native, no vocoder in the loss path).
+_base_: [../base.yaml, ../grid/vocos24k.yaml, ../judges/mcdermott.yaml]
+log:
+  run_name: vocos_mcdermott_rain

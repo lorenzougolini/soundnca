@@ -1,0 +1,5 @@
+_base_: melgram_rain.yaml
+nca:
+  perception: anisotropic
+log:
+  run_name: vocos_melgram_rain_aniso

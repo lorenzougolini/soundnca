@@ -1,0 +1,8 @@
+# First-class (NOTES.md §6): anisotropic perception, 3 x 7 kernels = 70 ms of time context
+# per step, aimed at the transient / long-lag failure seen on CPU. Pair with diagnose/.
+_base_: melgram_rain.yaml
+nca:
+  perception: anisotropic
+  perception_time_width: 7
+log:
+  run_name: melgram_rain_aniso

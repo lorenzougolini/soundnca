@@ -1,0 +1,16 @@
+# Week-one ceiling test (NOTES.md "Not verified here"): can the NCA learn transient /
+# long-lag structure, and can each judge tell an impulsive texture from a smooth one?
+#   python scripts/diagnose_temporal.py --config configs/diagnose/temporal_growing.yaml
+# Trains this config twice (rain, wind), then scores each result against both references
+# under every judge available on the grid and prints the 2x2 matrices.
+# vocos24k grid so the waveform judges (clap, panns, ast_wave) can score; the TRAINING
+# judge is the cheap mel-Gram, so the training itself needs no vocoder.
+_base_: [../base.yaml, ../grid/vocos24k.yaml, ../judges/melgram.yaml]
+train:
+  steps: 4000
+  lr_milestones: [2000]
+pool:
+  damage_start_step: 1000
+log:
+  run_name: temporal_growing  # the script appends _rain / _wind
+  pool_every: 1000

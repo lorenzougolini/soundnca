@@ -1,0 +1,5 @@
+judge:
+  name: mcdermott
+  params:
+    compression: 0.3
+    mod_centres_hz: [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]

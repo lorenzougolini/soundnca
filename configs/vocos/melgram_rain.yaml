@@ -1,0 +1,4 @@
+# Stage 2: vocos24k grid, judge = melgram (grid-native, no vocoder in the loss path).
+_base_: [../base.yaml, ../grid/vocos24k.yaml, ../judges/melgram.yaml]
+log:
+  run_name: vocos_melgram_rain

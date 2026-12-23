@@ -1,0 +1,8 @@
+# Stage-2 smoke test: vocos24k grid, synthetic texture, the real Vocos (downloads 54 MB from
+# the HF hub), mel-Gram judge for the loss, so the vocoder is only on the export path.
+# For the full waveform-judge path in a smoke run add: judge.name=panns (downloads 327 MB).
+_base_: [smoke.yaml, grid/vocos24k.yaml]
+nca:
+  grid_frames: 60          # multiple of 15: period exists at 16/32/48 kHz
+log:
+  run_name: smoke_vocos

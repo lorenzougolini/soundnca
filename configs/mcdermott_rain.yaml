@@ -1,0 +1,4 @@
+# Reference matching under McDermott & Simoncelli-style statistics (mel-domain approximation).
+_base_: [base.yaml, judges/mcdermott.yaml]
+log:
+  run_name: mcdermott_rain

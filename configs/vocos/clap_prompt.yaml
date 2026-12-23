@@ -1,0 +1,8 @@
+# Stage 3 preview: prompt matching (ASAL supervised target) under CLAP. No reference stats;
+# the reference clip is still loaded for display/export only.
+_base_: [../base.yaml, ../grid/vocos24k.yaml, ../judges/clap.yaml]
+loss:
+  kind: prompt
+  prompt: "the sound of heavy rain on a roof"
+log:
+  run_name: vocos_clap_prompt_rain

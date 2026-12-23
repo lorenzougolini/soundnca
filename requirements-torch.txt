@@ -1,0 +1,3 @@
+# Local / non-Colab machines only. Tested with this version (CPU wheel for tests; CUDA wheel
+# from https://download.pytorch.org/whl/<cuda> for GPU). Colab: skip this file.
+torch==2.16.0

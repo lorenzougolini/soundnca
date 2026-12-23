@@ -1,0 +1,84 @@
+# Base config: every experiment inherits from this. Values here are the defaults documented
+# in soundnca/config.py, written out so the file is a complete, reviewable record.
+# Grid convention: kaldi16k by default; stage-2 configs (configs/vocos/) override it with
+# grid/vocos24k.yaml. Stage-1 exact reproductions live in configs/stage1/.
+_base_: [data/esc50_textures.yaml, grid/kaldi16k.yaml]
+
+config_version: 2
+seed: 0
+device: auto
+deterministic: false
+
+data:
+  root: ./data             # point at Drive to avoid re-downloading: /content/drive/MyDrive/soundnca/data
+  download: true
+  ref_category: rain
+  ref_index: 0
+  ref_file: null
+  n_ref_crops: 16
+  ref_silence_db: 30.0
+  reference_mode: auto     # auto | crops | loops (auto: loops iff the judge tiles / is circular)
+  loop_crossfade_s: 0.25
+
+nca:
+  visible_channels: 1
+  hidden_channels: 15
+  update_hidden: 128
+  perception: growing      # growing | anisotropic (configs/*_aniso.yaml)
+  perception_time_width: 7
+  fire_rate: 0.5
+  pad_time: circular
+  pad_freq: replicate
+  freq_mode: seed          # none | seed | fixed (NOTES.md §5)
+  freq_pos_channels: 1
+  seed_mode: noise
+  seed_noise_std: 0.1
+  state_clip: null
+
+pool:
+  size: 1024
+  batch_size: 8
+  replace_worst: 1
+  store_dtype: float16
+  damage_n: 2
+  damage_start_step: 1000
+  damage_time_max_frac: 0.3
+  damage_freq_max_frac: 0.3
+  damage_kinds: [time, freq]
+  damage_fill: seed        # seed | floor | zeros (NOTES.md §11)
+
+train:
+  steps: 8000
+  lr: 2.0e-3
+  lr_milestones: [2000]
+  lr_gamma: 0.1
+  adam_betas: [0.9, 0.999]
+  rollout_min: 32
+  rollout_max: 64
+  grad_ckpt_every: 8
+  grad_norm: per_param
+  amp: true
+  amp_dtype: float16
+
+judge:
+  reference_path: grid     # waveform judges: grid (through Vocos, default) | audio
+
+loss:
+  kind: texture
+  gram_normalisation: relative
+  overflow_weight: 1.0
+  overflow_bound: 2.0
+  reseed_bound: 20.0
+
+log:
+  out_dir: ./runs          # Colab: /content/drive/MyDrive/soundnca/runs
+  tensorboard: true
+  wandb: false
+  log_every: 10
+  preview_every: 500
+  ckpt_every: 250          # model/optimiser/RNG: MBs
+  keep_ckpts: 2
+  pool_every: 2000         # the ~1 GiB pool: 30-100 s on Drive (NOTES.md §27)
+  keep_pools: 1
+  resume_prefer_exact: false
+  griffin_lim_iters: 64

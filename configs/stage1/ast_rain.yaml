@@ -1,0 +1,6 @@
+_base_: [_stage1.yaml, ../judges/ast.yaml]
+judge:
+  params:
+    time_mode: tile        # stage 1 default (biased target, NOTES.md §14)
+log:
+  run_name: ast_rain

@@ -1,0 +1,8 @@
+# CLAP (LAION, HTSAT-unfused) via transformers.ClapModel; vocos24k grid only.
+judge:
+  name: clap
+  params:
+    checkpoint: laion/clap-htsat-unfused
+    time_mode: loop          # loop (default; seamless tiling of loops) | pad (zero-pad, OOD silence)
+    stages: [0, 1, 2, 3]
+    gram_norm: layernorm

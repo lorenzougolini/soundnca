@@ -1,0 +1,14 @@
+# Exact pins for the core package (stage 2 tested 2026-12-22, Python 3.12, CPU).
+# CLAP comes from transformers (no laion-clap); Vocos weights via huggingface-hub (no vocos package).
+# torch is pinned separately in requirements-torch.txt: on Colab/Kaggle use the preinstalled
+# CUDA build (reinstalling torch there is slow and breaks torchvision/torchaudio pairs).
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+pyyaml==6.0.5
+matplotlib==3.11.2
+tensorboard==2.22.0
+transformers==5.27.1
+safetensors==0.8.0
+huggingface-hub==2.8.0
+pytest==9.2.0

@@ -1,0 +1,35 @@
+# Tiny CPU-friendly config on a synthetic texture: no download, finishes in about a minute.
+# Used by tests and to check an install:  python -m soundnca.train --config configs/smoke.yaml
+_base_: [base.yaml, judges/melgram.yaml]
+data:
+  dataset: synthetic
+  synthetic_seconds: 2.0
+  n_ref_crops: 4
+nca:
+  hidden_channels: 7
+  update_hidden: 32
+  grid_frames: 64
+pool:
+  size: 32
+  batch_size: 4
+  damage_n: 1
+  damage_start_step: 5
+train:
+  steps: 20
+  rollout_min: 4
+  rollout_max: 8
+  grad_ckpt_every: 4
+  lr_milestones: [15]
+judge:
+  params:
+    lags: [0, 1, 4]
+log:
+  run_name: smoke
+  log_every: 5
+  ckpt_every: 10
+  pool_every: 10
+  preview_every: 0
+  tensorboard: false
+  griffin_lim_iters: 8
+  export_steps: [0, 8, 16]
+  export_rollout: 32

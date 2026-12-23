@@ -1,0 +1,9 @@
+# Ablation of NOTES.md §14: AST with the grid tiled to 1024 frames. References are then
+# crossfaded loops (data.reference_mode: auto resolves to loops for tile), otherwise the
+# tiled reference would contain splices the generator cannot produce.
+_base_: ast_rain.yaml
+judge:
+  params:
+    time_mode: tile
+log:
+  run_name: ast_rain_tile

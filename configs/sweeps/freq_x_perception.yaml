@@ -1,0 +1,9 @@
+# {none, seed, fixed} x {growing, anisotropic} on the synthetic texture (NOTES.md §5, §6).
+#   python scripts/sweep.py configs/sweeps/freq_x_perception.yaml [log.out_dir=...]
+# Writes <out_dir>/<name>/summary.{md,json}: final loss and every texture term per run.
+name: freq_x_perception
+base: _small.yaml          # relative to this file
+grid:
+  nca.freq_mode: [none, seed, fixed]
+  nca.perception: [growing, anisotropic]
+overrides: []              # applied to every run, e.g. ["train.steps=3000"]

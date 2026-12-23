@@ -1,0 +1,4 @@
+# Demo 1: reference matching under the plain mel-Gram judge (no pretrained network). kaldi16k grid.
+_base_: [base.yaml, judges/melgram.yaml]
+log:
+  run_name: melgram_rain

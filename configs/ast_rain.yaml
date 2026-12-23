@@ -1,0 +1,5 @@
+# Demo 2: reference matching under AST, mel-direct on the kaldi16k grid (crop_posemb).
+# Run --dry-run first.
+_base_: [base.yaml, judges/ast.yaml]
+log:
+  run_name: ast_rain
