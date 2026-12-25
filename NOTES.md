@@ -116,9 +116,12 @@ with sin/cos added beyond 1):
   boundaries. This is the purist NCA.
 - **`seed`** (new): the −1…1 ramp over mel bins is written into the first hidden channel(s)
   **at seed time only**. After that it is ordinary mutable state: the rule may keep it,
-  transform it or destroy it, and nothing is injected later. Damage with
-  `damage_fill: seed` writes the ramp back inside the damaged region, because that region
-  becomes a fresh seed.
+  transform it or destroy it, and nothing is injected later. What damage does to it depends
+  on the fill (§11):
+  - `damage_fill: seed` writes the ramp back inside the damaged region, because that region
+    becomes a fresh seed;
+  - `floor` erases it together with the texture;
+  - `floor_keep_ramp` erases the texture but leaves the ramp channel(s) as they were.
 - **`fixed`** (stage 1): the ramp is concatenated to the perception vector at every step.
 
 **Your reasoning, recorded.** `seed` keeps the **rule** position-blind while still giving
@@ -129,6 +132,17 @@ dependence of the final texture is then carried and maintained by the state itse
 circular frequency boundary. `update(roll_f x) = roll_f update(x)` holds to < 1e-5 for
 `none` and `seed` and fails for `fixed`. A second test checks that `seed` writes the ramp
 into hidden channel 1 and concatenates nothing to the perception vector.
+
+**Consequence for the regeneration claim (your A.1).** Under `seed`, the positional
+information lives in the state, so damage can destroy it. Recovery after damage then
+involves two different abilities:
+- **(a) regrowing the texture** given intact positional information;
+- **(b) re-establishing positional information** inside a region where it was erased, from
+  the ramp that survives at the region's edges. This is an artificial-life property in its
+  own right, in the spirit of morphogen-gradient repair.
+
+`floor_keep_ramp` vs `floor` separates them (§11). Under `fixed` and `none` there is no ramp
+in the state, so the two fills are identical, and a test checks this exactly.
 
 **Default: `seed`.** Your instruction was "if it works", and in the CPU sweep below it
 does. The decisive run is the GPU sweep (`configs/sweeps/freq_x_perception.yaml`, §28).
@@ -286,9 +300,15 @@ power on every grid.
     mask each.
   - Damage starts at step 1000 (a guess).
 - **Damage fill [stage 2: decided by you].** The default changed from `zeros` to **`seed`**,
-  and **`floor`** was added:
-  - `seed`: a fresh seed state (the NCA's initial condition).
-  - `floor`: visible = the log-mel floor (**true digital silence**), hidden = 0.
+  and **`floor`** and **`floor_keep_ramp`** were added:
+  - `seed`: a fresh seed state (the NCA's initial condition). Under `freq_mode: seed` this
+    includes the ramp.
+  - `floor`: visible = the log-mel floor (**true digital silence**), all hidden channels 0,
+    the ramp included.
+  - `floor_keep_ramp`: as `floor`, but the `freq_mode: seed` ramp channel(s) keep the
+    values the state had *at the moment of damage*. That is the system's current positional
+    scaffold, not a fresh ramp: if the rule has transformed the ramp, the transformed
+    version is kept.
   - `zeros`: all channels 0 (the stage-1 default; ablation only).
 
   **Your reasoning, recorded.** In normalised visible units 0 is a *mid-loud* level, so
@@ -302,10 +322,39 @@ power on every grid.
   2. On `vocos24k`, floor is at −4.05 normalised (§3). That is further from any real
      texture than the overflow bound, so `floor` is the harshest test.
 
-  `python -m soundnca.evaluate regenerate` now reports **all three fills** by default (one
-  curve and filmstrip per mask × fill). For the paper, train with `seed` and report the
-  `floor` curve as the regeneration result. **[verify]** whether training with `floor`
-  is needed for good `floor` recovery.
+  **Why a fourth fill (your A.1).** Under the default `freq_mode: seed` (§5), the fills test
+  different things:
+
+  | fill | texture in region | positional ramp in region | what recovery tests |
+  |---|---|---|---|
+  | `seed` | reset (mid-loud noise) | **handed back** | (a) regrowth only |
+  | `floor_keep_ramp` | erased (silence) | **kept** | (a) regrowth only, from true silence |
+  | `floor` | erased (silence) | **erased** | (a) + (b) rebuilding position information |
+  | `zeros` | mid-loud block | erased | corruption, not erasure (stage-1 ablation) |
+
+  - **What the comparison means.** `floor_keep_ramp` vs `floor` differ only in the ramp, so
+    the gap between their curves is the cost of (b), and is itself a result about what a
+    self-organising system can rebuild. `seed` vs `floor_keep_ramp` differ only in the
+    visible and non-ramp hidden channels: "regrow from noise" vs "regrow from silence".
+  - **Under `fixed` and `none`** there is no ramp in the state, so `floor_keep_ramp` ≡
+    `floor` bit for bit (tested on the fill and on a whole recovery rollout). A gap there
+    would be a bug.
+  - **Paired curves.** `regenerate` resets the RNG before each recovery rollout, so every
+    fill sees the same fire masks. The gap between two curves is caused by the fill alone.
+  - **Mask geometry matters.** A **frequency-band** mask removes the ramp over a band of
+    bins. Ramp information survives only at the band's two edges, and the region is up to
+    `damage_freq_max_frac` = 30 % of the bins tall, so (b) is a hard spatial inpainting
+    problem. A **time** mask removes the ramp in every bin over some frames, but the ramp
+    is the same in every frame, so time-neighbours carry exactly the lost value. Expect
+    the `floor` vs `floor_keep_ramp` gap to be much larger for freq masks than for time
+    masks. A large gap under time masks would mean the rule does not use the ramp as a
+    plain positional code. **[verify]**, a prediction.
+
+  `python -m soundnca.evaluate regenerate` reports **all four fills** by default (one curve
+  and filmstrip per mask × fill). For the paper, train with `seed`. Report `floor` as the
+  regeneration result and `floor_keep_ramp` alongside it as the decomposition. Training
+  accepts `floor_keep_ramp` too (`pool.damage_fill`). **[verify]** whether training with a
+  `floor*` fill is needed for good `floor` recovery.
 - **Pool memory.** 1024 × 16 × 128 × 256 × 2 B = 1.0 GiB (`kaldi16k`), and
   1024 × 16 × 100 × 240 × 2 B = 0.73 GiB (`vocos24k`).
 
@@ -685,39 +734,89 @@ resumes from the latest checkpoint), never a corrupted file.
 
 ## 28. Temporal diagnostics and the sweep (new)
 
-**`scripts/diagnose_temporal.py`** (your 4.1). It trains one config on an impulsive texture
-(rain #0) and a smooth one (wind #0), then builds both references' targets *exactly as
-training would* under every judge available on the grid. It prints, per judge, two 2×2
-loss matrices:
-- **NCA samples × targets;**
-- **real held-out clips × targets** (#1 of each class). This is the ceiling: how well the
-  judge separates the two *real* textures at all.
+**`scripts/diagnose_temporal.py`** (your 4.1, extended by your A.2). It trains one config on
+an impulsive texture (rain #0) and a smooth one (wind #0). It then builds both references'
+targets *exactly as training would*, under every judge available on the grid, and prints
+two 2×2 loss matrices per judge:
+- **NCA samples × targets** (`--n` 4 per texture);
+- **real held-out clips × targets.** These are the next `--n-heldout` (default 5) clips of
+  each class, never the reference itself. This is the ceiling: how well the judge separates
+  the two *real* textures at all. `--real-only` skips training and computes only this.
 
-Separation = loss(wrong target) / loss(right target). If the NCA rows separate much less
-than the real rows, the NCA missed what distinguishes the textures. If a judge's real rows
-are ≈ 1×, the judge itself cannot tell the textures apart. The training judge's per-term
-losses are included (melgram `cov_lag16`, McDermott `modpow`/`c1`), since transient
-structure shows up there. Configs: `configs/diagnose/temporal_{growing,anisotropic,
-mcdermott}.yaml` (vocos24k grid, so the waveform judges can score).
+**Separation ratio.** Separation = distance(wrong target) / distance(right target). It is
+computed **per sample and per clip**, and reported as mean, std, min–max and the number of
+samples placed on the right side (> 1×). The matrices hold mean losses, and `diagnose.json`
+keeps every per-sample value.
 
-**A first, weak signal from the end-to-end check here.** That check used 4 training steps,
-so its NCA rows mean nothing. Its *real held-out* rows are valid measurements but come from
-**one clip pair**:
+**Two separation ratios, because the first one was misleading.** While extending the script
+I found that the separation in the first version is biased by the loss normalisation:
+- **`separation`** uses the judge's *relative* training loss ‖s − t‖²/‖t‖². Its two columns
+  are divided by **different** target norms, so a target with a large norm looks close to
+  everything. Example: a quiet texture, whose mean log-mel lies far from normalised 0.
+  On synthetic classes (CPU, toy scale) this misplaced 3/3 smooth clips under melgram
+  (0.91×).
+- **`sym_separation`** divides both distances by one shared scale per statistic,
+  (‖t_a‖² + ‖t_b‖²)/2. It is a pure "which target is nearer". On the same synthetic clips
+  it placed 3/3 correctly, and a unit test pins the difference.
 
-| | separation of held-out rain | held-out wind |
-|---|---|---|
-| melgram | **0.53×** (closer to the wind target) | 2.77× |
-| mcdermott | 2.98× | 1.23× |
-| panns | 1.61× | 1.26× |
-| clap | 1.80× | 1.37× |
-| ast_wave | 2.90× | 1.04× |
+`separation` is still reported because it is what the training signal sees.
+`sym_separation` is the one that answers "does the judge tell the classes apart".
 
-If it holds on more pairs, the **mel-Gram judge's statistics are clip-specific rather than
-class-specific**: another rain recording is "closer" to the wind clip, plausibly through
-overall level and tilt, which the mean and lag-0 terms are dominated by. That would make it
-a poor *judge of texture identity*, independent of the NCA's ceiling. AST-wave barely
-places the held-out wind clip. **[verify]** with several references per class before
-reading anything into it.
+**Measured on real data (CPU, full size, no NCA).** Setup:
+- ESC-50 rain vs wind, vocos24k grid, references through the shared Vocos (`grid` path);
+- two disjoint reference pairs:
+  - A: rain #0 / wind #0, held-out #1–5;
+  - B: rain #6 / wind #6, held-out #7–11.
+
+Real held-out rows only, as symmetric separation, mean ± std over 5 clips, and the number
+placed on the right side:
+
+| judge | pair A (rain #0 / wind #0): held-out rain | held-out wind | pair B (rain #6 / wind #6): held-out rain | held-out wind | **placed right, sym.** | placed right, training-loss ratio |
+|---|---|---|---|---|---|---|
+| melgram | 1.21× ± 0.26, 4/5 | 1.02× ± 0.12, 3/5 | **0.52× ± 0.20, 0/5** | 1.35× ± 0.35, 3/5 | **10/20** | 13/20 |
+| mcdermott | **0.59× ± 0.10, 0/5** | 1.98× ± 0.36, 5/5 | 0.96× ± 0.17, 2/5 | 1.13× ± 0.18, 4/5 | **11/20** | 11/20 |
+| panns | 1.51× ± 0.34, 5/5 | 1.10× ± 0.11, 4/5 | 1.50× ± 0.35, 4/5 | 1.16× ± 0.07, 5/5 | **18/20** | 18/20 |
+| clap | 1.32× ± 0.46, 4/5 | 1.81× ± 0.41, 5/5 | 1.50× ± 0.41, 5/5 | 1.33× ± 0.09, 5/5 | **19/20** | 19/20 |
+| ast_wave | 2.10× ± 0.70, 5/5 | 1.35× ± 0.18, 5/5 | 2.12× ± 0.44, 5/5 | 1.15× ± 0.10, 5/5 | **20/20** | 20/20 |
+
+**Verdict on your question (does mel-Gram measure texture class?): no, not at the level of a single reference clip, and neither does McDermott.**
+- **The hand-crafted judges are at chance.** Both place held-out clips on the right side
+  about half the time (10/20 and 11/20). Which class they get wrong *flips with the reference
+  pair*: melgram misplaces rain in pair B but not in pair A, and McDermott misplaces rain in
+  pair A. That is the signature of statistics that describe the **reference recording**
+  rather than the **class**.
+- **The three network judges separate the classes.** They place 18–20/20 correctly, with
+  ratios of 1.1–2.1×.
+- **Partly an artefact, partly real.** The original 0.53× for melgram was the low end of
+  the clip spread under the training-loss ratio (this clip pair now gives 0.94× ± 0.46). But
+  the concern behind it was right, and it is broader than one judge.
+
+**What it means:**
+- Training under melgram or McDermott with one reference teaches the NCA to imitate *that
+  recording*. Their scores in the cross-judge table must be read as "closeness to the
+  reference clip", not "sounds like the class".
+- Possible fixes are class-level targets (statistics averaged over several clips of the
+  class) or several references per class. **This is a decision for you; it is not
+  implemented.**
+
+**Limits of this measurement:**
+- one class pair;
+- 5 clips per class and two reference choices;
+- pair B's wind held-out set contains two A/B takes of the same recordings, so it is less
+  independent than it looks;
+- the vocos24k grid only;
+- ESC-50's rain class is heterogeneous (indoor, outdoor, roof, drizzle).
+
+It is strong enough to change how the baseline judges are described, and not strong enough
+to generalise beyond rain vs wind.
+
+**The single-pair numbers from the first version are withdrawn.** They mixed a 4-step toy
+NCA, one held-out clip and the biased ratio. Configs:
+`configs/diagnose/temporal_{growing,anisotropic,mcdermott}.yaml`, on the vocos24k grid so
+the waveform judges can score. Raw outputs of these runs were written to the
+session scratchpad and are not kept; the command to reproduce them is
+`python scripts/diagnose_temporal.py --config configs/diagnose/temporal_growing.yaml
+--real-only [--impulsive rain:6 --smooth wind:6]`.
 
 **`scripts/sweep.py configs/sweeps/freq_x_perception.yaml`** (your 4.3).
 {none, seed, fixed} × {growing, anisotropic} on the synthetic texture, at a small scale
@@ -745,8 +844,9 @@ and writes `summary.md` with the final loss and every term per run.
   - the circular-vocoder periodicity;
   - the vocoder transparency table (§26);
   - the diagnostic and sweep scripts end to end at toy scale;
+  - the diagnostic's real held-out rows at full size (§28), which need no NCA;
   - the CPU sweep in §5;
-  - all tests: 117 fast and 10 slow, the slow ones with the real Vocos, CLAP, CNN14 and
+  - all tests: 128 fast and 5 download-gated slow ones, the slow ones with the real Vocos, CLAP, CNN14 and
     AST weights.
 - **Guesses carried over from the image NCA papers:** overflow weight, `damage_start_step`,
   the AST/CLAP/PANNs layer sets, the lr schedule, and the 0.25 s loop crossfade.

@@ -135,6 +135,7 @@ class PoolConfig:
     # What a damaged region is filled with (NOTES.md §11):
     #   seed : a fresh seed state (the NCA's initial condition)
     #   floor: visible = log-mel floor (true digital silence), hidden = 0
+    #   floor_keep_ramp: as floor, but the freq_mode=seed ramp channel(s) keep their values
     #   zeros: all channels 0 -- in normalised visible units that is a MID-LOUD level, i.e.
     #          "overwritten by a loud block", not "erased" (stage-1 default; ablation only)
     damage_fill: str = "seed"
@@ -425,7 +426,7 @@ def validate(cfg: Config) -> None:
     req(p.batch_size <= p.size, "pool.batch_size must be <= pool.size")
     req(0 <= p.replace_worst <= p.batch_size, "pool.replace_worst must be in [0, batch_size]")
     req(p.damage_n + p.replace_worst <= p.batch_size, "pool.damage_n + pool.replace_worst must be <= batch_size")
-    req(p.damage_fill in ("zeros", "seed", "floor"), f"unknown pool.damage_fill {p.damage_fill!r}")
+    req(p.damage_fill in ("zeros", "seed", "floor", "floor_keep_ramp"), f"unknown pool.damage_fill {p.damage_fill!r}")
     req(set(p.damage_kinds) <= {"time", "freq"}, "pool.damage_kinds must be a subset of time/freq")
     req(p.store_dtype in ("float16", "float32", "bfloat16"), "pool.store_dtype invalid")
     req(cfg.mel.log in ("ln", "db"), "mel.log must be ln or db")

@@ -98,6 +98,26 @@ def test_dry_run_reports(tmp_path):
     assert not (tmp_path / "smoke").exists(), "dry run must not write a run directory"
 
 
+@pytest.mark.parametrize("freq_mode", ["seed", "fixed"])
+def test_regenerate_reports_all_four_fills(tmp_path, freq_mode):
+    from soundnca.evaluate import load_experiment, regenerate
+
+    run = train(cfg_for(tmp_path, "log.run_name=r", f"nca.freq_mode={freq_mode}",
+                        "pool.damage_fill=floor_keep_ramp", "pool.damage_start_step=0"), verbose=False)
+    exp, _ = load_experiment(list_checkpoints(run / "checkpoints")[-1], "cpu")
+    fills = ["seed", "floor", "floor_keep_ramp", "zeros"]
+    r = regenerate(exp, tmp_path / "regen", grow=8, recover=16, n=2, fills=fills)
+    assert set(r["curves"]) == {f"{k}/{f}" for k in ("time", "freq") for f in fills}
+    assert (tmp_path / "regen" / "regenerate_freq_floor_keep_ramp.png").exists()
+    from soundnca.evaluate import length_generalisation
+
+    lg = length_generalisation(exp, tmp_path / "length", [1, 2], steps=4)
+    assert set(lg) == {1, 2} and (tmp_path / "length" / "length.png").exists()
+    for k in ("time", "freq"):
+        same = r["curves"][f"{k}/floor"] == r["curves"][f"{k}/floor_keep_ramp"]
+        assert same == (freq_mode == "fixed"), (k, r["curves"][f"{k}/floor"], r["curves"][f"{k}/floor_keep_ramp"])
+
+
 def test_checkpoints_store_targets_not_judge_weights(tmp_path):
     run = train(cfg_for(tmp_path, "log.run_name=r"), max_steps=10, verbose=False)
     st = load_checkpoint(list_checkpoints(run / "checkpoints")[-1])

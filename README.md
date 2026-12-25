@@ -28,6 +28,7 @@ under judge A, score under B and C.
   - the temporal diagnostic and the freq × perception sweep.
 - **Still a stub:** the cross-judge matrix (stage 5).
 
+**New to the project? Read [GUIDE.md](GUIDE.md)**: how it works and how to read every result.
 Design decisions are in [NOTES.md](NOTES.md). Stage-1 users: read
 [MIGRATION.md](MIGRATION.md). **Nothing has run on a GPU yet.** Run the dry-run cells first.
 
@@ -149,7 +150,7 @@ display(Audio(f'{run}/texture_vocos.wav'), Audio(f'{run}/reference_vocos.wav'))
 import glob
 ck = sorted(glob.glob(f'{RUNS}/ast_rain/checkpoints/ckpt_*.pt'))[-1]
 !python scripts/           stability_check.py, diagnose_temporal.py, sweep.py --ckpt "$ck" --steps 2000
-!python -m soundnca.evaluate regenerate --ckpt "$ck" --fills seed floor zeros
+!python -m soundnca.evaluate regenerate --ckpt "$ck" --fills seed floor floor_keep_ramp zeros
 !python -m soundnca.evaluate length --ckpt "$ck" --factors 1 2 4 8
 ```
 
@@ -218,7 +219,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-torch.txt      # or a CUDA build from download.pytorch.org
 pip install -r requirements.txt
 pip install -e . --no-deps
-python -m pytest -q                         # 117 tests, ~3.5 min on CPU, no downloads
+python -m pytest -q                         # 128 tests, 1–4 min on CPU, no downloads
 SOUNDNCA_SLOW=1 python -m pytest -q         # + pretrained AST, Vocos, CLAP, CNN14 (~1.5 GB once)
 python -m soundnca.train --config configs/smoke.yaml        # ~20 s CPU smoke run, kaldi16k
 python -m soundnca.train --config configs/smoke_vocos.yaml  # ~1 min, vocos24k + Vocos export
@@ -234,11 +235,12 @@ python -m soundnca.train --config configs/smoke_vocos.yaml  # ~1 min, vocos24k +
 | resume from a specific checkpoint | `... --resume path/to/ckpt_00004000.pt` |
 | stop early (e.g. to fit a session) | `... --max-steps 3000` |
 | re-export demo | `python -m soundnca.evaluate export --ckpt CKPT` |
-| regeneration curve | `python -m soundnca.evaluate regenerate --ckpt CKPT [--fills seed floor zeros]` |
-| length generalisation | `python -m soundnca.evaluate length --ckpt CKPT` |
+| regeneration curve | `python -m soundnca.evaluate regenerate --ckpt CKPT [--fills seed floor floor_keep_ramp zeros]` |
+| length generalisation (`length.png`) | `python -m soundnca.evaluate length --ckpt CKPT` |
 | long-horizon stability | `python scripts/           stability_check.py, diagnose_temporal.py, sweep.py --ckpt CKPT --steps 2000` |
 | vocoder transparency | `python -m soundnca.evaluate vocoder_transparency --config CFG [--n-clips N] [--judges ...]` |
-| temporal diagnostic | `python scripts/diagnose_temporal.py --config configs/diagnose/temporal_growing.yaml` |
+| temporal diagnostic | `python scripts/diagnose_temporal.py --config configs/diagnose/temporal_growing.yaml [--n-heldout 5]` |
+| judge ceiling only (no training) | `python scripts/diagnose_temporal.py --config CFG --real-only [--impulsive rain:6 --smooth wind:6]` |
 | sweep | `python scripts/sweep.py configs/sweeps/freq_x_perception.yaml [--dry-list]` |
 
 Overrides use YAML syntax: `pool.damage_kinds=[time]`, `nca.state_clip=null`,
@@ -286,7 +288,7 @@ soundnca/
   viz.py            filmstrips, loss curves, state statistics, WAV export
   checkpoint.py     atomic checkpoints + RNG state;  logger.py  jsonl/TensorBoard/W&B
 scripts/           stability_check.py, diagnose_temporal.py, sweep.py
-notebooks/colab.ipynb
+notebooks/          colab.ipynb, kaggle.ipynb
 tests/
 ```
 

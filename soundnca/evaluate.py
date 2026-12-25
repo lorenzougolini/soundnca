@@ -1,7 +1,7 @@
 """Evaluation of trained checkpoints, and checkpoint-free controls.
 
     python -m soundnca.evaluate export     --ckpt RUN/checkpoints/ckpt_00008000.pt
-    python -m soundnca.evaluate regenerate --ckpt ... [--grow 512 --recover 512 --fills seed floor zeros]
+    python -m soundnca.evaluate regenerate --ckpt ... [--grow 512 --recover 512 --fills seed floor floor_keep_ramp zeros]
     python -m soundnca.evaluate length     --ckpt ... [--factors 1 2 4 8]
     python -m soundnca.evaluate vocoder_transparency --config configs/vocos/clap_rain.yaml \
                                            [--n-clips 16] [--judges clap panns ast_wave melgram mcdermott]
@@ -66,6 +66,9 @@ def regenerate(exp: Experiment, out: Path, grow: int, recover: int, n: int = 4, 
     training-judge loss while the NCA recovers. One curve per (mask, fill):
       seed  - region reset to the NCA's initial condition
       floor - region set to digital silence (log-mel floor), hidden channels 0: ERASURE
+              of the texture and (under freq_mode=seed) of the positional ramp
+      floor_keep_ramp - as floor, but the ramp channel(s) keep their values: erasure of the
+              texture only. floor vs floor_keep_ramp = the cost of rebuilding position info
       zeros - all channels 0 = a mid-loud block in normalised units: CORRUPTION
     `floor` is the regeneration claim in the acoustic sense (NOTES.md §11)."""
     from .viz import plot_filmstrip
@@ -84,8 +87,11 @@ def regenerate(exp: Experiment, out: Path, grow: int, recover: int, n: int = 4, 
     masks["time"][..., t // 3 : t // 3 + int(cfg.pool.damage_time_max_frac * t)] = True
     masks["freq"][..., f // 3 : f // 3 + int(cfg.pool.damage_freq_max_frac * f), :] = True
     for (name, mask), fill_kind in itertools.product(masks.items(), fills):
-        fill = m.damage_fill(fill_kind, n, t, exp.device, exp.spec.log_floor)
+        fill = m.damage_fill(fill_kind, n, t, exp.device, exp.spec.log_floor, state=x)
         y = apply_damage(x, mask.expand(n, -1, -1, -1), fill)
+        # Same fire masks for every (mask, fill): curves are paired, so the gap between two
+        # fills is caused by the fill alone, not by different stochastic updates.
+        torch.manual_seed(cfg.seed)
         curve = [(0, judge_loss(exp, y).mean().item())]
         frames = [("undamaged", m.to_logmel(x)[0]), (f"damaged ({fill_kind})", m.to_logmel(y)[0])]
         for s in range(every, recover + 1, every):
@@ -141,7 +147,32 @@ def length_generalisation(exp: Experiment, out: Path, factors: list[int], steps:
 
             export_wav(m.to_logmel(x)[0], exp.spec, out / f"length_x{k}.wav", exp.cfg.log.griffin_lim_iters)
     (out / "length.json").write_text(json.dumps(res, indent=1))
+    _plot_length(res, out / "length.png")
     return res
+
+
+def _plot_length(res: dict, path: Path) -> None:
+    """Loss of grid-length crops vs grid length (x training length); flat = the rule
+    generalises to longer loops."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    ks = sorted(res)
+    fig, ax = plt.subplots(figsize=(5, 3.2))
+    ax.plot(ks, [res[k]["loss_mean"] for k in ks], marker="o", label="mean over 8 crops")
+    ax.plot(ks, [res[k]["loss_max"] for k in ks], marker="v", ls="--", label="worst crop")
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(ks, [f"x{k}" for k in ks])
+    ax.set_yscale("log")
+    ax.set_xlabel("grid length / training length")
+    ax.set_ylabel("training-judge loss")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
 
 
 # --------------------------------------------------------------------------------------
@@ -356,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=None)
     ap.add_argument("--grow", type=int, default=512)
     ap.add_argument("--recover", type=int, default=512)
-    ap.add_argument("--fills", nargs="+", default=["seed", "floor", "zeros"])
+    ap.add_argument("--fills", nargs="+", default=["seed", "floor", "floor_keep_ramp", "zeros"])
     ap.add_argument("--factors", type=int, nargs="+", default=[1, 2, 4, 8])
     ap.add_argument("--steps", type=int, default=512)
     ap.add_argument("--n-clips", type=int, default=16)

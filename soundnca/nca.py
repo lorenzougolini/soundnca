@@ -163,11 +163,33 @@ class SoundNCA(nn.Module):
         x[:, : self.cfg.visible_channels] = (log_floor - self.cfg.visible_offset) / self.cfg.visible_scale
         return x
 
-    def damage_fill(self, kind: str, batch: int, n_frames: int, device, log_floor: float | None = None) -> torch.Tensor:
+    @property
+    def ramp_channels(self) -> slice:
+        """State channels that freq_mode=seed writes the frequency ramp into (empty otherwise)."""
+        v = self.cfg.visible_channels
+        return slice(v, v + self.seed_pos.shape[1])
+
+    def damage_fill(self, kind: str, batch: int, n_frames: int, device, log_floor: float | None = None,
+                    state: torch.Tensor | None = None) -> torch.Tensor:
+        """What a damaged region is overwritten with (NOTES.md §11):
+          seed            - a fresh seed (under freq_mode=seed this hands the ramp back)
+          floor           - visible = log-mel floor, hidden = 0: erases the texture AND the ramp
+          floor_keep_ramp - as floor, but the ramp channel(s) keep `state`'s current values,
+                            i.e. the texture is erased and the positional scaffold is not.
+                            Identical to floor when there are no ramp channels (none/fixed).
+          zeros           - all channels 0 (a mid-loud block; stage-1 default, ablation only)"""
         if kind == "seed":
             return self.seed(batch, n_frames, device)
-        if kind == "floor":
-            return self.floor_state(batch, n_frames, device, log_floor)
+        if kind in ("floor", "floor_keep_ramp"):
+            if log_floor is None:
+                raise ValueError(f"damage fill {kind!r} needs log_floor (the grid's MelSpec.log_floor)")
+            fill = self.floor_state(batch, n_frames, device, log_floor)
+            if kind == "floor_keep_ramp":
+                if state is None:
+                    raise ValueError("damage fill 'floor_keep_ramp' needs the current state")
+                r = self.ramp_channels
+                fill[:, r] = state[:, r].to(fill.dtype)
+            return fill
         if kind == "zeros":
             return torch.zeros(batch, self.channels, self.n_mels, n_frames, device=device)
         raise ValueError(f"unknown damage fill {kind!r}")
@@ -358,8 +380,8 @@ def train_step(
         tail = slice(pc.batch_size - k, pc.batch_size)  # lowest-loss samples
         fresh = torch.isfinite(prev_loss[tail]).to(device).view(-1, 1, 1, 1)  # never damage fresh seeds
         mask = damage_mask(k, model.n_mels, n_frames, pc, gen, device) & fresh
-        log_floor = objective.spec.log_floor if pc.damage_fill == "floor" else None
-        fill = model.damage_fill(pc.damage_fill, k, n_frames, device, log_floor)
+        log_floor = objective.spec.log_floor if pc.damage_fill.startswith("floor") else None
+        fill = model.damage_fill(pc.damage_fill, k, n_frames, device, log_floor, state=x[tail])
         x[tail] = apply_damage(x[tail], mask, fill)
 
     n_steps = int(torch.randint(tc.rollout_min, tc.rollout_max + 1, (1,), generator=gen))

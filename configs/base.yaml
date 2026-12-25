@@ -45,7 +45,7 @@ pool:
   damage_time_max_frac: 0.3
   damage_freq_max_frac: 0.3
   damage_kinds: [time, freq]
-  damage_fill: seed        # seed | floor | zeros (NOTES.md §11)
+  damage_fill: seed        # seed | floor | floor_keep_ramp | zeros (NOTES.md §11)
 
 train:
   steps: 8000

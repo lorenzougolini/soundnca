@@ -2,7 +2,7 @@ import pytest
 import torch
 
 from soundnca.config import Config, NCAConfig
-from soundnca.nca import SamplePool, SoundNCA, damage_mask, train_step
+from soundnca.nca import SamplePool, SoundNCA, apply_damage, damage_mask, train_step
 
 
 def make(**kw) -> SoundNCA:
@@ -116,6 +116,38 @@ def test_damage_fills():
     assert torch.all(m.damage_fill("zeros", 1, 3, "cpu") == 0)
     s = m.damage_fill("seed", 1, 3, "cpu")
     assert s.shape == floor.shape and s.std() > 0
+
+
+@pytest.mark.parametrize("pos", [1, 3])
+def test_floor_keep_ramp_erases_texture_but_keeps_the_positional_scaffold(pos):
+    m = make(freq_mode="seed", freq_pos_channels=pos, visible_offset=-4.0, visible_scale=8.0)
+    state = torch.randn(2, m.channels, 24, 5)
+    floor = m.damage_fill("floor", 2, 5, "cpu", log_floor=-16.0)
+    keep = m.damage_fill("floor_keep_ramp", 2, 5, "cpu", log_floor=-16.0, state=state)
+    r = m.ramp_channels
+    assert (r.start, r.stop) == (1, 1 + pos)
+    torch.testing.assert_close(keep[:, r], state[:, r])  # the state's CURRENT ramp, not the seed's
+    torch.testing.assert_close(keep[:, :1], floor[:, :1])  # visible: floor
+    assert torch.all(keep[:, r.stop :] == 0) and torch.all(floor[:, r] == 0)
+    with pytest.raises(ValueError, match="current state"):
+        m.damage_fill("floor_keep_ramp", 2, 5, "cpu", log_floor=-16.0)
+
+
+@pytest.mark.parametrize("mode", ["fixed", "none"])
+def test_floor_keep_ramp_equals_floor_without_ramp_channels(mode):
+    """Under fixed (ramp injected every step, not in the state) and none there is nothing to
+    keep: the two fills, and hence the whole recovery rollout, must coincide exactly."""
+    m = randomise(make(freq_mode=mode, fire_rate=0.5), std=0.05)
+    assert m.ramp_channels.stop == m.ramp_channels.start
+    x = m(m.seed(2, 16, "cpu"), 8)
+    mask = torch.zeros(1, 1, 24, 16, dtype=torch.bool)
+    mask[..., 4:9] = True
+    outs = []
+    for kind in ("floor", "floor_keep_ramp"):
+        fill = m.damage_fill(kind, 2, 16, "cpu", log_floor=-16.0, state=x)
+        torch.manual_seed(0)
+        outs.append(m(apply_damage(x, mask.expand(2, -1, -1, -1), fill), 12))
+    assert torch.equal(outs[0], outs[1])
 
 
 def test_gradient_checkpointing_gives_identical_gradients():
